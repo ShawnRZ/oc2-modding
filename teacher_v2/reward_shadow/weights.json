@@ -1,0 +1,11 @@
+{
+  "pickup": 0.1,
+  "chop": 0.5,
+  "cook": 0.5,
+  "fry": 0.5,
+  "partial_assembly": 0.2,
+  "complete_dish": 1,
+  "delivery": 10,
+  "timeout": 0,
+  "wrong_delivery": 0
+}

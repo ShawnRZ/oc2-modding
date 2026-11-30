@@ -1,0 +1,21 @@
+{
+  "mode": "potential_shaping_v1",
+  "gamma": 0.99,
+  "alpha": 5,
+  "pickup": 0.1,
+  "board": 0.2,
+  "chop_increment": 0.2,
+  "chopped": 0.6,
+  "pot_loaded": 0.2,
+  "pot_on": 0.3,
+  "rice_done_off": 0.6,
+  "basket_loaded": 0.7,
+  "basket_on": 0.8,
+  "fried_done_off": 1.1,
+  "seaweed_plated": 0.3,
+  "plated": 0.8,
+  "fried_plated": 1.3,
+  "complete": 1,
+  "burnt": -0.3,
+  "fire": -0.5
+}
