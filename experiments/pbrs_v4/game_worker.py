@@ -19,7 +19,14 @@ def main():
     from pathlib import Path
     import json
     from plate_audit import plate_events
-    env = OC2Env(port=int(sys.argv[1]),levels=[2], frames_per_step=6)
+    if len(sys.argv) == 3 and sys.argv[1].isdigit():
+        host, port, audit_dir = '127.0.0.1', int(sys.argv[1]), Path(sys.argv[2])
+    elif len(sys.argv) >= 3:
+        host, port = sys.argv[1], int(sys.argv[2])
+        audit_dir = Path(sys.argv[3]) if len(sys.argv) >= 4 else None
+    else:
+        host, port, audit_dir = '127.0.0.1', int(sys.argv[1]), None
+    env = OC2Env(host=host, port=port, levels=[2], frames_per_step=6)
     try:
         while True:
             try:
@@ -51,8 +58,9 @@ def main():
                 from wm_pbrs_one_step.coverage12.events import scan
                 step+=1
                 audit=plate_events(previous_snap,snap,step,episode)
-                if audit:
-                    with (Path(sys.argv[2]) / "plate_events.jsonl").open("a") as file:
+                result['audit']=audit
+                if audit and audit_dir is not None:
+                    with (audit_dir / "plate_events.jsonl").open("a") as file:
                         for record in audit:file.write(json.dumps(record)+"\n")
                 events=scan(previous_snap,snap,act,previous_buttons)
                 result['events']=[(e[0],e[3]) for e in events if e[0] in ('board_fish_replaced_chopped','plate_add_SushiFish','dish_complete','assembly_prefix','rice_insert','rice_cooked','take_pot','rice_plate','cooking_state','delivery')]
