@@ -19,7 +19,7 @@ def main():
     from pathlib import Path
     import json
     from plate_audit import plate_events
-    env = OC2Env(port=21877,levels=[2], frames_per_step=6)
+    env = OC2Env(port=int(sys.argv[1]),levels=[2], frames_per_step=6)
     try:
         while True:
             try:
@@ -52,7 +52,7 @@ def main():
                 step+=1
                 audit=plate_events(previous_snap,snap,step,episode)
                 if audit:
-                    with Path("plate_events.jsonl").open("a") as file:
+                    with (Path(sys.argv[2]) / "plate_events.jsonl").open("a") as file:
                         for record in audit:file.write(json.dumps(record)+"\n")
                 events=scan(previous_snap,snap,act,previous_buttons)
                 result['events']=[(e[0],e[3]) for e in events if e[0] in ('board_fish_replaced_chopped','plate_add_SushiFish','dish_complete','assembly_prefix','rice_insert','rice_cooked','take_pot','rice_plate','cooking_state','delivery')]

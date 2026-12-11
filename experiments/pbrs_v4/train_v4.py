@@ -38,7 +38,9 @@ def update(p,opt,cache):
     return dict(zip(('actor','critic','aux','entropy','kl','clip_fraction'),np.mean(metrics,0)))
 
 def run(args):
-    d=args.output;d.mkdir(exist_ok=args.resume,parents=True)
+    d=args.output
+    if not args.check_only:
+        d.mkdir(exist_ok=args.resume,parents=True)
     torch.set_num_threads(2);torch.manual_seed(42);random.seed(42);np.random.seed(42)
     ck=args.wm_checkpoint;sha=hashlib.sha256(ck.read_bytes()).hexdigest()
     assert sha=='c89ccab55c253e3763e1e0528778b77dc6c798ed1168aa1fc0f19d18419f58ad'
@@ -47,21 +49,27 @@ def run(args):
     w.eval().requires_grad_(False);w.cuda();p=Policy(w).cuda();opt=p.optimizer();frozen=fingerprint(w)
     assert not {v.data_ptr() for v in w.parameters()} & {v.data_ptr() for v in p.parameters()}
     cfg=dict(source_sha=sha,aux_coef=.1,seed=42,reward='V4',anchor_step=234180);start=0
-    if args.resume:
-        last=restore(d/'latest.pt',p,opt);assert last['config']==cfg;start=last['updates']
-    if not args.resume:
+    if args.resume or args.from_round20:
+        source=d/'latest.pt' if args.resume else ROOT/'round_20.pt'
+        last=restore(source,p,opt);assert last['config']==cfg;start=last['updates']
+        if args.from_round20:
+            assert start==20 and last['step']==286220 and opt.state
+        if args.check_only:
+            print('Verified checkpoint:',source,'round',start,'step',last['step']);return
+        if last['step']>=args.target_steps: raise ValueError('target already reached')
+    if not (args.resume or args.from_round20):
         initial=torch.load(args.v3_checkpoint,map_location='cpu',weights_only=False)
         assert (initial['updates'],initial['step'])==(10,234180)
         p.load_state_dict(initial['model'],strict=True)
         assert not opt.state
-    worker=subprocess.Popen([args.game_python,'-u',str(ROOT/'game_worker.py')],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+    worker=subprocess.Popen([args.game_python,'-u',str(ROOT/'game_worker.py'),str(args.port),str(d.resolve())],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
     def ask(cmd,arg=None):
         pickle.dump((cmd,arg),worker.stdin,protocol=4);worker.stdin.flush();return pickle.load(worker.stdout)
     try:
         s=ask('reset');begin=s['time']
-        step=last["step"] if args.resume else 234180
+        step=last["step"] if args.resume or args.from_round20 else 234180
         rnd=start
-        while step<286220:
+        while step<args.target_steps:
             rnd+=1
             episode_count=0
             committed=step
@@ -112,12 +120,12 @@ def run(args):
             records=[json.loads(line) for line in (d/'rounds.jsonl').read_text().splitlines()]
             table='<tr>'+''.join('<th>'+k+'</th>' for k in row)+'</tr>'+''.join('<tr>'+''.join('<td>'+(json.dumps(v,sort_keys=True) if isinstance(v,dict) else format(v,'.5g'))+'</td>' for v in [r.get(k,float('nan')) for k in row])+'</tr>' for r in records)
             (d/'report.html').write_text('<meta charset=utf-8><style>body{background:#faf9f6;color:#354443;font:14px system-ui}td,th{padding:5px}</style><h1>WM-guided PPO V4</h1><table>'+table+'</table>')
-            if step<286220:
+            if step<args.target_steps:
                 s=ask('reset');begin=s['time']
     finally:
         worker.stdin.close();worker.wait(timeout=30)
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--wm-checkpoint',type=Path,required=True);parser.add_argument('--v3-checkpoint',type=Path);parser.add_argument('--output',type=Path,required=True);parser.add_argument('--resume',action='store_true');parser.add_argument('--game-python',required=True)
+    parser=argparse.ArgumentParser();parser.add_argument('--wm-checkpoint',type=Path,default=ROOT/'epoch_17.pt');parser.add_argument('--v3-checkpoint',type=Path);parser.add_argument('--output',type=Path,required=True);group=parser.add_mutually_exclusive_group();group.add_argument('--resume',action='store_true');group.add_argument('--from-round20',action='store_true');parser.add_argument('--target-steps',type=int,default=286220);parser.add_argument('--port',type=int,default=15777);parser.add_argument('--check-only',action='store_true');parser.add_argument('--game-python',default=sys.executable)
     run(parser.parse_args())
 
